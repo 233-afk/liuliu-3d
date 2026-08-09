@@ -1,0 +1,941 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#fff7f2">
+  <title>摸摸六六 · 3D 陪伴</title>
+  <style>
+    :root {
+      --ink: #443632;
+      --muted: #937a71;
+      --paper: #fffaf6;
+      --peach: #fff0e9;
+      --coral: #f57f68;
+      --coral-deep: #df684f;
+      --pink: #ffc3b8;
+      --line: #f0dcd3;
+      --shadow: rgba(130, 78, 59, .14);
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body { min-height: 100%; }
+
+    body {
+      margin: 0;
+      color: var(--ink);
+      background: var(--paper);
+      font-family: "PingFang SC", "Noto Sans SC", "Microsoft YaHei", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    button { font: inherit; }
+
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      background: var(--paper);
+    }
+
+    .topbar {
+      width: min(1180px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 28px 0 18px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--coral-deep);
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0;
+      text-transform: uppercase;
+    }
+
+    .brand-mark {
+      width: 30px;
+      height: 30px;
+      display: grid;
+      place-items: center;
+      border: 1px solid #f1b9a7;
+      border-radius: 10px;
+      background: #fff2ed;
+      color: var(--coral-deep);
+      font-size: 16px;
+    }
+
+    .top-note {
+      color: var(--muted);
+      font-size: 13px;
+      white-space: nowrap;
+    }
+
+    .main {
+      width: min(1180px, calc(100% - 48px));
+      margin: 0 auto;
+      flex: 1;
+      display: grid;
+      grid-template-columns: minmax(0, 1.35fr) minmax(300px, .65fr);
+      gap: clamp(28px, 5vw, 76px);
+      align-items: center;
+      padding: 24px 0 48px;
+    }
+
+    .stage-column { min-width: 0; }
+
+    .eyebrow {
+      margin: 0 0 12px;
+      color: var(--coral-deep);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    h1 {
+      margin: 0;
+      color: var(--ink);
+      font-size: clamp(34px, 5vw, 58px);
+      line-height: 1.08;
+      letter-spacing: 0;
+    }
+
+    .lede {
+      max-width: 560px;
+      margin: 18px 0 26px;
+      color: var(--muted);
+      font-size: 15px;
+      line-height: 1.8;
+    }
+
+    .affinity-panel {
+      width: min(560px, 100%);
+      margin: 0 auto;
+      position: relative;
+      z-index: 2;
+    }
+
+    .affinity-meta {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 16px;
+      margin-bottom: 10px;
+    }
+
+    .affinity-label {
+      font-size: 13px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .affinity-level {
+      color: var(--coral-deep);
+      font-size: 13px;
+      font-weight: 700;
+    }
+
+    .meter {
+      height: 13px;
+      padding: 3px;
+      border: 1px solid #f0d6cd;
+      border-radius: 999px;
+      background: #fff4ef;
+      box-shadow: inset 0 1px 2px rgba(115, 64, 47, .08);
+    }
+
+    .meter-fill {
+      height: 100%;
+      width: 12%;
+      border-radius: inherit;
+      background: var(--coral);
+      box-shadow: 0 2px 5px rgba(222, 102, 78, .28);
+      transition: width .45s cubic-bezier(.2, .8, .2, 1);
+    }
+
+    .meter-foot {
+      display: flex;
+      justify-content: space-between;
+      margin-top: 8px;
+      color: #b0988f;
+      font-size: 11px;
+    }
+
+    .avatar-stage {
+      position: relative;
+      width: min(620px, 100%);
+      margin: 8px auto 0;
+      aspect-ratio: 1 / .93;
+      min-height: 330px;
+      overflow: hidden;
+      cursor: grab;
+      touch-action: none;
+      isolation: isolate;
+    }
+
+    .avatar-stage.is-dragging { cursor: grabbing; }
+
+    #pig-canvas {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+      outline: none;
+      cursor: inherit;
+    }
+
+    .fallback-pig {
+      position: absolute;
+      left: 50%;
+      top: 52%;
+      --fallback-turn: 0deg;
+      width: min(82%, 420px);
+      aspect-ratio: 1.16;
+      border: 0;
+      padding: 0;
+      transform: translate(-50%, -50%) perspective(700px) rotateX(7deg) rotateY(-8deg);
+      transform-style: preserve-3d;
+      background: transparent;
+      cursor: grab;
+      filter: drop-shadow(17px 20px 0 rgba(206, 117, 93, .13));
+    }
+
+    .fallback-pig.is-dragging { cursor: grabbing; }
+
+    .fallback-pig.is-petting { animation: css-pet .62s ease-out; }
+
+    @keyframes css-pet {
+      0%, 100% { transform: translate(-50%, -50%) perspective(700px) rotateX(7deg) rotateY(calc(-8deg + var(--fallback-turn))) rotateZ(0); }
+      25% { transform: translate(-50%, -54%) perspective(700px) rotateX(7deg) rotateY(calc(-8deg + var(--fallback-turn))) rotateZ(-3deg) scale(1.025); }
+      54% { transform: translate(-50%, -48%) perspective(700px) rotateX(7deg) rotateY(calc(-8deg + var(--fallback-turn))) rotateZ(2deg) scale(1.01); }
+    }
+
+    .fallback-pig span { position: absolute; display: block; }
+
+    .css-body {
+      left: 8%; top: 28%; width: 83%; height: 62%;
+      border-radius: 48% 52% 46% 43%;
+      background: #ffb7aa;
+      box-shadow: inset -20px -19px 0 rgba(236, 124, 104, .18), inset 16px 12px 0 rgba(255, 221, 210, .28);
+      transform: translateZ(10px) rotate(-4deg);
+    }
+
+    .css-head {
+      left: 4%; top: 5%; width: 60%; height: 66%;
+      border-radius: 52% 46% 49% 48%;
+      background: #ffd6ca;
+      box-shadow: inset -16px -17px 0 rgba(242, 145, 128, .17), inset 12px 10px 0 rgba(255, 246, 239, .45), 0 9px 0 rgba(238, 135, 114, .1);
+      transform: translateZ(35px) rotate(-7deg);
+    }
+
+    .css-ear { width: 25%; height: 30%; top: -5%; border-radius: 50% 50% 46% 46%; background: #f88971; box-shadow: inset -8px -8px 0 rgba(218, 93, 73, .18); }
+    .css-ear-left { left: 1%; transform: translateZ(15px) rotate(-31deg); }
+    .css-ear-right { left: 44%; transform: translateZ(22px) rotate(26deg); }
+
+    .css-eye { top: 33%; width: 9%; height: 14%; border-radius: 50%; background: #553832; box-shadow: 3px 3px 0 rgba(255, 255, 255, .7); transform: translateZ(64px); }
+    .css-eye-left { left: 22%; }
+    .css-eye-right { left: 42%; }
+
+    .css-snout { left: 19%; top: 50%; width: 34%; height: 22%; border-radius: 50%; background: #ff9d8e; box-shadow: inset -7px -6px 0 rgba(218, 100, 82, .16); transform: translateZ(67px); }
+    .css-nostril { top: 37%; width: 11%; height: 28%; border-radius: 50%; background: #865046; }
+    .css-nostril-left { left: 27%; }
+    .css-nostril-right { left: 61%; }
+
+    .css-leg { top: 69%; width: 18%; height: 34%; border-radius: 46% 46% 43% 43%; background: #ffa596; box-shadow: inset -8px -8px 0 rgba(218, 100, 82, .15); transform: translateZ(15px) rotate(6deg); }
+    .css-leg-left { left: 18%; }
+    .css-leg-mid { left: 48%; transform: translateZ(13px) rotate(-8deg); }
+    .css-leg-back { left: 73%; top: 62%; transform: translateZ(-2px) rotate(9deg); }
+
+    .css-hoof { top: 91%; left: 20%; width: 15%; height: 9%; border-radius: 50%; background: #ed806c; transform: translateZ(18px); }
+    .css-hoof-mid { left: 49%; }
+    .css-hoof-back { left: 74%; top: 88%; transform: translateZ(0); }
+
+    .css-tail { left: 40%; top: 29%; width: 28%; height: 30%; border: 12px solid #f47f68; border-left-color: transparent; border-bottom-color: transparent; border-radius: 50%; transform: translateZ(-18px) rotate(34deg); }
+
+    .stage-glow {
+      position: absolute;
+      z-index: -1;
+      left: 50%;
+      bottom: 5%;
+      width: 62%;
+      height: 15%;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: rgba(244, 164, 140, .22);
+      filter: blur(16px);
+      pointer-events: none;
+    }
+
+    .feedback-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .feedback {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      color: var(--coral-deep);
+      font-size: 15px;
+      font-weight: 800;
+      white-space: nowrap;
+      animation: feedback-rise .9s ease-out forwards;
+    }
+
+    .feedback::before {
+      content: "✦";
+      margin-right: 5px;
+      color: #f2a24d;
+    }
+
+    @keyframes feedback-rise {
+      0% { opacity: 0; transform: translate(-50%, -20%) scale(.7); }
+      16% { opacity: 1; transform: translate(-50%, -60%) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -170%) scale(1.04); }
+    }
+
+    .side-panel {
+      align-self: center;
+      border-left: 1px solid var(--line);
+      padding: 8px 0 8px clamp(24px, 4vw, 52px);
+    }
+
+    .side-kicker {
+      margin: 0 0 10px;
+      color: var(--coral-deep);
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .side-panel h2 {
+      margin: 0;
+      font-size: 28px;
+      letter-spacing: 0;
+    }
+
+    .mood {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      margin: 16px 0 22px;
+      color: var(--coral-deep);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .mood-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #72bf83;
+      box-shadow: 0 0 0 5px rgba(114, 191, 131, .14);
+    }
+
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1px;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 8px;
+      background: var(--line);
+    }
+
+    .stat {
+      min-width: 0;
+      padding: 17px 16px 15px;
+      background: rgba(255, 250, 246, .82);
+    }
+
+    .stat-value {
+      display: block;
+      color: var(--ink);
+      font-size: 26px;
+      font-weight: 800;
+      letter-spacing: 0;
+    }
+
+    .stat-label {
+      display: block;
+      margin-top: 5px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .message {
+      margin: 24px 0 0;
+      padding: 16px 17px;
+      border-left: 3px solid var(--coral);
+      background: var(--peach);
+      color: #765b51;
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .reference {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-top: 28px;
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .reference-thumb {
+      width: 50px;
+      height: 50px;
+      flex: 0 0 50px;
+      border: 1px solid #f2d5ca;
+      border-radius: 13px;
+      background: #fff;
+      object-fit: cover;
+      object-position: center 12%;
+    }
+
+    .customizer {
+      margin-top: 28px;
+      padding-top: 22px;
+      border-top: 1px solid var(--line);
+    }
+
+    .customizer-title {
+      margin: 0 0 12px;
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 800;
+    }
+
+    .customizer-row {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+      gap: 8px;
+      align-items: end;
+    }
+
+    .customizer-field {
+      min-width: 0;
+    }
+
+    .customizer-field label {
+      display: block;
+      margin-bottom: 6px;
+      color: var(--muted);
+      font-size: 11px;
+    }
+
+    .customizer-field input {
+      width: 100%;
+      height: 38px;
+      padding: 0 10px;
+      border: 1px solid #ead0c7;
+      border-radius: 6px;
+      outline: none;
+      background: #fffaf7;
+      color: var(--ink);
+      font-size: 14px;
+    }
+
+    .customizer-field input:focus {
+      border-color: var(--coral);
+      box-shadow: 0 0 0 3px rgba(245, 127, 104, .14);
+    }
+
+    .customizer-submit {
+      height: 38px;
+      padding: 0 13px;
+      border: 1px solid var(--coral);
+      border-radius: 6px;
+      background: var(--coral);
+      color: #fff;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .customizer-submit:hover { background: var(--coral-deep); }
+
+    .footer {
+      width: min(1180px, calc(100% - 48px));
+      margin: 0 auto;
+      padding: 0 0 26px;
+      color: #b39b91;
+      font-size: 11px;
+    }
+
+    @media (max-width: 820px) {
+      .topbar { width: min(100% - 32px, 600px); padding-top: 20px; }
+      .top-note { display: none; }
+      .main {
+        width: min(100% - 32px, 600px);
+        display: block;
+        padding-top: 20px;
+      }
+      h1 { font-size: clamp(34px, 11vw, 50px); }
+      .lede { margin-bottom: 20px; font-size: 14px; }
+      .avatar-stage { min-height: 320px; }
+      .side-panel {
+        margin-top: 8px;
+        padding: 28px 0 0;
+        border-top: 1px solid var(--line);
+        border-left: 0;
+      }
+      .footer { width: min(100% - 32px, 600px); }
+    }
+
+    @media (max-width: 430px) {
+      .main { width: calc(100% - 24px); }
+      .topbar, .footer { width: calc(100% - 24px); }
+      .avatar-stage { margin-top: 2px; min-height: 290px; }
+      .side-panel h2 { font-size: 24px; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true">♡</span> LIULIU PAL</div>
+      <div class="top-note">今日陪伴记录</div>
+    </header>
+
+    <main class="main">
+      <section class="stage-column" aria-labelledby="page-title">
+        <p class="eyebrow">YOUR LITTLE COMPANION</p>
+        <h1 id="page-title">摸摸六六，<br>让它更喜欢你。</h1>
+        <p class="lede">它会记住每一次靠近，让陌生慢慢变成默契。</p>
+
+        <div class="affinity-panel" aria-label="好感度">
+          <div class="affinity-meta">
+            <span class="affinity-label">好感度</span>
+            <span class="affinity-level" id="affinity-level">初次见面 · 12%</span>
+          </div>
+          <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="12" aria-label="六六好感度">
+            <div class="meter-fill" id="meter-fill"></div>
+          </div>
+          <div class="meter-foot"><span>刚认识</span><span>心有灵犀</span></div>
+        </div>
+
+        <div class="avatar-stage" id="avatar-stage">
+          <canvas id="pig-canvas" aria-label="可互动的 3D 六六"></canvas>
+          <div class="stage-glow" aria-hidden="true"></div>
+          <div class="feedback-layer" id="feedback-layer" aria-hidden="true"></div>
+        </div>
+      </section>
+
+      <aside class="side-panel" aria-label="陪伴记录">
+        <p class="side-kicker">TODAY WITH PIGGY</p>
+        <h2 id="mood-title">它正在等你。</h2>
+        <div class="mood"><span class="mood-dot"></span><span id="mood-text">心情：软乎乎</span></div>
+
+        <div class="stats">
+          <div class="stat"><span class="stat-value" id="touch-count">0</span><span class="stat-label">今日摸摸</span></div>
+          <div class="stat"><span class="stat-value" id="favor-gain">+0</span><span class="stat-label">本次好感</span></div>
+        </div>
+
+        <p class="message" id="message">它歪着脑袋看着你，先从一下摸摸开始吧。</p>
+
+        <div class="reference">
+          <img class="reference-thumb" src="31527039_155741839128_2.jpg" alt="六六原型参考图">
+          <span>原型 · 六六<br>今日也软乎乎</span>
+        </div>
+
+        <form class="customizer" id="customizer-form">
+          <p class="customizer-title">自定义好感度</p>
+          <div class="customizer-row">
+            <div class="customizer-field">
+              <label for="current-favor">当前值</label>
+              <input id="current-favor" type="number" min="0" max="9999" inputmode="numeric">
+            </div>
+            <div class="customizer-field">
+              <label for="favor-limit">上限</label>
+              <input id="favor-limit" type="number" min="1" max="9999" inputmode="numeric">
+            </div>
+            <button class="customizer-submit" type="submit">应用</button>
+          </div>
+        </form>
+      </aside>
+    </main>
+
+    <footer class="footer">本地陪伴记录会保存在你的浏览器中。</footer>
+  </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+  <script>
+    (() => {
+      const START_FAVOR = 12;
+      const START_MAX_FAVOR = 100;
+      const MAX_FAVOR_LIMIT = 9999;
+      const FAVOR_KEY = 'piggy-pal-favor';
+      const MAX_FAVOR_KEY = 'piggy-pal-max';
+      const TOUCH_KEY = 'piggy-pal-touches';
+      const stage = document.getElementById('avatar-stage');
+      const canvas = document.getElementById('pig-canvas');
+      const fill = document.getElementById('meter-fill');
+      const levelText = document.getElementById('affinity-level');
+      const meter = document.querySelector('.meter');
+      const touchText = document.getElementById('touch-count');
+      const gainText = document.getElementById('favor-gain');
+      const moodTitle = document.getElementById('mood-title');
+      const moodText = document.getElementById('mood-text');
+      const message = document.getElementById('message');
+      const feedbackLayer = document.getElementById('feedback-layer');
+      const customizer = document.getElementById('customizer-form');
+      const currentFavorInput = document.getElementById('current-favor');
+      const favorLimitInput = document.getElementById('favor-limit');
+
+      const storedMaxFavor = localStorage.getItem(MAX_FAVOR_KEY);
+      const storedFavor = localStorage.getItem(FAVOR_KEY);
+      const storedTouches = localStorage.getItem(TOUCH_KEY);
+      let favorMax = storedMaxFavor === null ? START_MAX_FAVOR : Number(storedMaxFavor);
+      if (!Number.isFinite(favorMax)) favorMax = START_MAX_FAVOR;
+      favorMax = Math.max(1, Math.min(MAX_FAVOR_LIMIT, Math.round(favorMax)));
+      let favor = storedFavor === null ? START_FAVOR : Number(storedFavor);
+      let touches = storedTouches === null ? 0 : Number(storedTouches);
+      if (!Number.isFinite(favor)) favor = START_FAVOR;
+      if (!Number.isFinite(touches)) touches = 0;
+      favor = Math.max(0, Math.min(favorMax, Math.round(favor)));
+      touches = Math.max(0, touches);
+
+      const levels = [
+        [0, '初次见面'], [25, '慢慢熟悉'], [50, '喜欢和你玩'], [75, '最信任你'], [100, '心有灵犀']
+      ];
+      const messages = [
+        '它歪着脑袋看着你，先从一下摸摸开始吧。',
+        '六六的耳朵动了一下，它已经记住你了。',
+        '它舒服得眯起眼睛，今天的阳光刚刚好。',
+        '六六主动靠近了一点，看来你们很合拍。',
+        '它把最柔软的那一面留给你。',
+        '心有灵犀！六六现在一看到你就会开心。'
+      ];
+
+      function getLevel(value) {
+        const progress = favorMax ? value / favorMax * 100 : 0;
+        let current = levels[0];
+        for (const level of levels) if (progress >= level[0]) current = level;
+        return current;
+      }
+
+      function renderStats() {
+        const levelName = getLevel(favor)[1];
+        const progress = favorMax ? favor / favorMax * 100 : 0;
+        fill.style.width = progress + '%';
+        levelText.textContent = levelName + ' · ' + favor + ' / ' + favorMax;
+        meter.setAttribute('aria-valuenow', String(favor));
+        meter.setAttribute('aria-valuemax', String(favorMax));
+        touchText.textContent = touches;
+        gainText.textContent = '+' + (touches ? 1 : 0);
+        if (favor >= favorMax) {
+          moodTitle.textContent = '它最喜欢你。';
+          moodText.textContent = '心情：闪闪发光';
+        } else if (favor >= favorMax * .5) {
+          moodTitle.textContent = '它在等你靠近。';
+          moodText.textContent = '心情：甜甜的';
+        } else if (progress > 12) {
+          moodTitle.textContent = '它正在认识你。';
+          moodText.textContent = '心情：软乎乎';
+        }
+      }
+
+      function syncCustomizer() {
+        currentFavorInput.value = String(favor);
+        currentFavorInput.max = String(favorMax);
+        favorLimitInput.value = String(favorMax);
+      }
+
+      customizer.addEventListener('submit', (event) => {
+        event.preventDefault();
+        const nextMax = Number(favorLimitInput.value);
+        const nextFavor = Number(currentFavorInput.value);
+        favorMax = Number.isFinite(nextMax) ? Math.max(1, Math.min(MAX_FAVOR_LIMIT, Math.round(nextMax))) : favorMax;
+        favor = Number.isFinite(nextFavor) ? Math.max(0, Math.min(favorMax, Math.round(nextFavor))) : favor;
+        localStorage.setItem(MAX_FAVOR_KEY, String(favorMax));
+        localStorage.setItem(FAVOR_KEY, String(favor));
+        syncCustomizer();
+        renderStats();
+        message.textContent = '六六的好感度设置好了。';
+      });
+
+      syncCustomizer();
+      renderStats();
+
+      if (!window.THREE) {
+        const fallbackPig = document.createElement('button');
+        fallbackPig.type = 'button';
+        fallbackPig.className = 'fallback-pig';
+        fallbackPig.setAttribute('aria-label', '可互动的 3D 六六');
+        fallbackPig.innerHTML = '<span class="css-tail"></span><span class="css-body"></span><span class="css-head"></span><span class="css-ear css-ear-left"></span><span class="css-ear css-ear-right"></span><span class="css-eye css-eye-left"></span><span class="css-eye css-eye-right"></span><span class="css-snout"><span class="css-nostril css-nostril-left"></span><span class="css-nostril css-nostril-right"></span></span><span class="css-leg css-leg-left"></span><span class="css-leg css-leg-mid"></span><span class="css-leg css-leg-back"></span><span class="css-hoof"></span><span class="css-hoof css-hoof-mid"></span><span class="css-hoof css-hoof-back"></span>';
+        canvas.style.display = 'none';
+        stage.insertBefore(fallbackPig, feedbackLayer);
+        let fallbackDragging = false;
+        let fallbackMoved = false;
+        let fallbackStartX = 0;
+        let fallbackLastX = 0;
+        let fallbackRotation = 0;
+        fallbackPig.addEventListener('pointerdown', (event) => {
+          fallbackDragging = true;
+          fallbackMoved = false;
+          fallbackStartX = event.clientX;
+          fallbackLastX = event.clientX;
+          fallbackPig.setPointerCapture(event.pointerId);
+          fallbackPig.classList.add('is-dragging');
+        });
+        fallbackPig.addEventListener('pointermove', (event) => {
+          if (!fallbackDragging) return;
+          const delta = event.clientX - fallbackLastX;
+          if (Math.abs(event.clientX - fallbackStartX) > 5) fallbackMoved = true;
+          fallbackRotation += delta * .6;
+          fallbackLastX = event.clientX;
+          fallbackPig.style.setProperty('--fallback-turn', fallbackRotation + 'deg');
+        });
+        const finishFallbackPointer = (event) => {
+          if (!fallbackDragging) return;
+          fallbackDragging = false;
+          fallbackPig.classList.remove('is-dragging');
+          if (!fallbackMoved) {
+            pet(event.clientX, event.clientY);
+            fallbackPig.classList.remove('is-petting');
+            void fallbackPig.offsetWidth;
+            fallbackPig.classList.add('is-petting');
+          }
+        };
+        fallbackPig.addEventListener('pointerup', finishFallbackPointer);
+        fallbackPig.addEventListener('pointercancel', finishFallbackPointer);
+        message.textContent = '它把软乎乎的一面留给你。';
+        return;
+      }
+
+      const THREE = window.THREE;
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(31, 1, .1, 100);
+      camera.position.set(0, 1.7, 7.1);
+      camera.lookAt(0, 1.1, 0);
+
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      scene.add(new THREE.HemisphereLight(0xfff8f4, 0xc77e69, 2.8));
+      const keyLight = new THREE.DirectionalLight(0xffffff, 3.3);
+      keyLight.position.set(-3.5, 7, 5.5);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.set(1024, 1024);
+      scene.add(keyLight);
+      const rimLight = new THREE.DirectionalLight(0xffa996, 1.8);
+      rimLight.position.set(4, 2.5, -3);
+      scene.add(rimLight);
+
+      const bodyMat = new THREE.MeshStandardMaterial({ color: 0xffb7aa, roughness: .82, metalness: 0 });
+      const headMat = new THREE.MeshStandardMaterial({ color: 0xffd5ca, roughness: .78, metalness: 0 });
+      const accentMat = new THREE.MeshStandardMaterial({ color: 0xf47f68, roughness: .8, metalness: 0 });
+      const snoutMat = new THREE.MeshStandardMaterial({ color: 0xff9b8d, roughness: .74, metalness: 0 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x5d3730, roughness: .65, metalness: 0 });
+      const hoofMat = new THREE.MeshStandardMaterial({ color: 0xed806c, roughness: .82, metalness: 0 });
+
+      const pig = new THREE.Group();
+      pig.position.y = -.08;
+      scene.add(pig);
+
+      function addMesh(geometry, material, parent, position, scale, rotation) {
+        const mesh = new THREE.Mesh(geometry, material);
+        mesh.position.set(...position);
+        if (scale) mesh.scale.set(...scale);
+        if (rotation) mesh.rotation.set(...rotation);
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+        (parent || pig).add(mesh);
+        return mesh;
+      }
+
+      const body = addMesh(new THREE.SphereGeometry(1, 40, 28), bodyMat, pig, [0, 1.03, 0], [1.62, 1.05, 1.12]);
+      body.rotation.y = -.08;
+
+      const head = new THREE.Group();
+      head.position.set(0, 1.72, .62);
+      pig.add(head);
+      addMesh(new THREE.SphereGeometry(1, 40, 28), headMat, head, [0, 0, 0], [1.15, 1.04, 1.04]);
+
+      const earL = addMesh(new THREE.SphereGeometry(.52, 24, 18), accentMat, head, [-.85, .58, -.05], [1.02, 1.2, .42], [0, .18, -.58]);
+      const earR = addMesh(new THREE.SphereGeometry(.52, 24, 18), accentMat, head, [.85, .58, -.05], [1.02, 1.2, .42], [0, -.18, .58]);
+      earL.userData.baseRotation = earL.rotation.z;
+      earR.userData.baseRotation = earR.rotation.z;
+
+      addMesh(new THREE.SphereGeometry(.45, 30, 22), snoutMat, head, [0, -.22, .93], [1.05, .68, .52]);
+      addMesh(new THREE.CircleGeometry(.082, 20), darkMat, head, [-.19, -.2, 1.17], [1, .78, 1]);
+      addMesh(new THREE.CircleGeometry(.082, 20), darkMat, head, [.19, -.2, 1.17], [1, .78, 1]);
+
+      const eyeL = addMesh(new THREE.SphereGeometry(.13, 18, 14), darkMat, head, [-.4, .26, .92], [1, 1.12, .72]);
+      const eyeR = addMesh(new THREE.SphereGeometry(.13, 18, 14), darkMat, head, [.4, .26, .92], [1, 1.12, .72]);
+      addMesh(new THREE.SphereGeometry(.036, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), eyeL, [.04, .04, .105], [1, 1, .4]);
+      addMesh(new THREE.SphereGeometry(.036, 12, 8), new THREE.MeshBasicMaterial({ color: 0xffffff }), eyeR, [.04, .04, .105], [1, 1, .4]);
+
+      const cheekL = addMesh(new THREE.SphereGeometry(.22, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffb4aa, roughness: .86 }), head, [-.73, -.09, .72], [1.2, .72, .32]);
+      const cheekR = addMesh(new THREE.SphereGeometry(.22, 20, 14), new THREE.MeshStandardMaterial({ color: 0xffb4aa, roughness: .86 }), head, [.73, -.09, .72], [1.2, .72, .32]);
+
+      const legPositions = [[-.86, .42, .48], [.86, .42, .48], [-.94, .42, -.54], [.94, .42, -.54]];
+      legPositions.forEach(([x, y, z], index) => {
+        const leg = addMesh(new THREE.SphereGeometry(.42, 24, 18), bodyMat, pig, [x, y, z], [.62, 1.1, .66]);
+        leg.rotation.z = index % 2 ? -.1 : .1;
+        addMesh(new THREE.SphereGeometry(.24, 20, 14), hoofMat, pig, [x + (index % 2 ? -.03 : .03), .04, z + .05], [.95, .5, .88]);
+      });
+
+      const tailCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(.18, 1.25, -1.02),
+        new THREE.Vector3(.18, 1.34, -1.38),
+        new THREE.Vector3(.48, 1.55, -1.46),
+        new THREE.Vector3(.42, 1.88, -1.44),
+        new THREE.Vector3(.1, 1.98, -1.42),
+        new THREE.Vector3(-.08, 1.72, -1.4),
+        new THREE.Vector3(.16, 1.58, -1.38)
+      ]);
+      const tail = new THREE.Mesh(new THREE.TubeGeometry(tailCurve, 32, .11, 14, false), accentMat);
+      tail.castShadow = true;
+      pig.add(tail);
+
+      const ground = new THREE.Mesh(
+        new THREE.CircleGeometry(2.35, 64),
+        new THREE.MeshBasicMaterial({ color: 0xf4c0b0, transparent: true, opacity: .18, depthWrite: false })
+      );
+      ground.rotation.x = -Math.PI / 2;
+      ground.position.set(0, -.07, .05);
+      scene.add(ground);
+
+      const raycaster = new THREE.Raycaster();
+      const pointer = new THREE.Vector2();
+      let petClock = 0;
+      let petIntensity = 0;
+      let totalTime = 0;
+      let rotationY = 0;
+      let dragging = false;
+      let dragged = false;
+      let pressOnPig = false;
+      let pressStartX = 0;
+      let lastPointerX = 0;
+
+      function hitPig(clientX, clientY) {
+        const rect = canvas.getBoundingClientRect();
+        pointer.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointer.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointer, camera);
+        return raycaster.intersectObjects(pig.children, true).length > 0;
+      }
+
+      function pet(clientX, clientY) {
+        if (favor >= favorMax) {
+          favor = favorMax;
+        } else {
+          favor = Math.min(favorMax, favor + 1);
+        }
+        touches += 1;
+        localStorage.setItem(FAVOR_KEY, String(favor));
+        localStorage.setItem(TOUCH_KEY, String(touches));
+        renderStats();
+        const levelIndex = Math.min(messages.length - 1, Math.floor((favor / favorMax) * messages.length));
+        message.textContent = messages[levelIndex];
+        gainText.textContent = '+1';
+        petClock = 0;
+        petIntensity = 1;
+
+        const canvasRect = canvas.getBoundingClientRect();
+        const rect = canvasRect.width ? canvasRect : stage.getBoundingClientRect();
+        const feedback = document.createElement('span');
+        feedback.className = 'feedback';
+        feedback.textContent = favor >= favorMax ? '满心喜欢' : '+1 好感';
+        feedback.style.left = ((clientX - rect.left) / rect.width * 100) + '%';
+        feedback.style.top = ((clientY - rect.top) / rect.height * 100) + '%';
+        feedbackLayer.appendChild(feedback);
+        feedback.addEventListener('animationend', () => feedback.remove(), { once: true });
+      }
+
+      function resize() {
+        const rect = stage.getBoundingClientRect();
+        const width = Math.max(1, rect.width);
+        const height = Math.max(1, rect.height);
+        renderer.setSize(width, height, false);
+        camera.aspect = width / height;
+        camera.updateProjectionMatrix();
+      }
+
+      function onPointerDown(event) {
+        dragging = true;
+        dragged = false;
+        pressOnPig = hitPig(event.clientX, event.clientY);
+        pressStartX = event.clientX;
+        lastPointerX = event.clientX;
+        canvas.setPointerCapture(event.pointerId);
+        stage.classList.add('is-dragging');
+      }
+
+      function onPointerMove(event) {
+        if (!dragging) return;
+        const delta = event.clientX - lastPointerX;
+        if (Math.abs(event.clientX - pressStartX) > 5) dragged = true;
+        rotationY += delta * .012;
+        lastPointerX = event.clientX;
+      }
+
+      function finishPointer(event) {
+        if (!dragging) return;
+        dragging = false;
+        stage.classList.remove('is-dragging');
+        if (pressOnPig && !dragged) pet(event.clientX, event.clientY);
+        pressOnPig = false;
+      }
+
+      canvas.addEventListener('pointerdown', onPointerDown);
+      canvas.addEventListener('pointermove', onPointerMove);
+      canvas.addEventListener('pointerup', finishPointer);
+      canvas.addEventListener('pointercancel', finishPointer);
+      window.addEventListener('resize', resize);
+      resize();
+
+      const clock = new THREE.Clock();
+      function animate() {
+        requestAnimationFrame(animate);
+        const dt = Math.min(clock.getDelta(), .05);
+        totalTime += dt;
+        const idle = Math.sin(totalTime * 1.35) * .018;
+        pig.position.y = -.08 + idle;
+        pig.rotation.y = rotationY + (dragging ? 0 : Math.sin(totalTime * .55) * .035);
+
+        if (petIntensity > 0) {
+          petClock += dt;
+          const decay = Math.max(0, 1 - petClock / .62);
+          petIntensity = decay;
+          pig.position.y += Math.sin(petClock * 27) * .11 * decay;
+          pig.rotation.z = Math.sin(petClock * 24) * .065 * decay;
+          head.rotation.z = Math.sin(petClock * 21) * .045 * decay;
+          earL.rotation.z = earL.userData.baseRotation + Math.sin(petClock * 25) * .12 * decay;
+          earR.rotation.z = earR.userData.baseRotation - Math.sin(petClock * 25) * .12 * decay;
+        } else {
+          pig.rotation.z *= .86;
+          head.rotation.z *= .86;
+          earL.rotation.z += (earL.userData.baseRotation - earL.rotation.z) * .14;
+          earR.rotation.z += (earR.userData.baseRotation - earR.rotation.z) * .14;
+        }
+
+        const blink = Math.sin(totalTime * .63) > .992;
+        eyeL.scale.y = blink ? .14 : 1.12;
+        eyeR.scale.y = blink ? .14 : 1.12;
+        renderer.render(scene, camera);
+      }
+      animate();
+    })();
+  </script>
+</body>
+</html>
